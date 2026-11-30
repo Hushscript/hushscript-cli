@@ -3,14 +3,15 @@
 import { spawn, spawnSync } from "node:child_process";
 import { deepStrictEqual } from "node:assert/strict";
 import { createServer } from "node:http";
-import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const BASE_URL = "http://127.0.0.1:4010";
 const TOKEN = `hsr1:eu:pat.${"0123456789abcdef".repeat(2)}.${"fedcba9876543210".repeat(4)}`;
 const BIN = "dist/index.js";
-const WORK = "/tmp/e2e";
+const WORK = mkdtempSync(join(tmpdir(), "hushscript-cli-e2e-"));
 
 mkdirSync(join(WORK, "config"), { recursive: true });
 
@@ -97,7 +98,16 @@ function expectStatus(result, status) {
 
 const media = await mock("/__files/fixtures/media/cbr-20s.mp3");
 const sample = join(WORK, "sample.mp3");
-writeFileSync(sample, new Uint8Array(await media.arrayBuffer()));
+const MAX_MEDIA_BYTES = 1_000_000;
+const audio = new Uint8Array(await media.arrayBuffer());
+// The fixture is a CBR MP3 that starts with an MPEG frame header (0xFFEx) or an ID3 tag; anything else is not what the mock should serve.
+const isMp3 =
+  audio.length > 4 &&
+  ((audio[0] === 0xff && ((audio[1] ?? 0) & 0xe0) === 0xe0) ||
+    String.fromCharCode(audio[0] ?? 0, audio[1] ?? 0, audio[2] ?? 0) === "ID3");
+if (audio.length > MAX_MEDIA_BYTES || !isMp3)
+  throw new Error("the mock did not serve the MP3 fixture");
+writeFileSync(sample, audio);
 const golden = await (await mock("/__files/fixtures/exports/one-speaker.srt-captions.srt")).text();
 
 /** A fresh mock with credit and jobs that finish at once. */
