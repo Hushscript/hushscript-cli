@@ -1,13 +1,14 @@
-import type { Command } from "commander";
+import { defineCommand, type Command } from "../args.ts";
 import { openClient, type Runtime } from "../context.ts";
 import { formatDate } from "../output.ts";
 
-export function registerJobs(program: Command, rt: Runtime): void {
-  program
-    .command("jobs")
-    .description("List jobs, newest first")
-    .option("--active", "only jobs that have not finished")
-    .action(async (options: { active?: boolean }) => {
+export const jobsCommand = (rt: Runtime): Command =>
+  defineCommand<[], { active?: boolean }>({
+    name: "jobs",
+    description: "List jobs, newest first",
+    args: [],
+    options: [{ name: "active", description: "only jobs that have not finished" }],
+    run: async (_args, options) => {
       const api = await openClient(rt);
       const jobs = [];
       for await (const job of api.jobs.list({ active: options.active === true })) jobs.push(job);
@@ -16,5 +17,5 @@ export function registerJobs(program: Command, rt: Runtime): void {
         return `${job.id}  ${job.state}  ${formatDate(job.createdAt)}  ${job.transcriptId ?? "-"}${detail}`;
       });
       rt.out.document({ jobs }, lines.length === 0 ? "No jobs." : lines.join("\n"));
-    });
-}
+    },
+  });

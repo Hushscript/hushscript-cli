@@ -1,17 +1,28 @@
-import { Option, type Command } from "commander";
+import { defineCommand, type Command } from "../args.ts";
 import { openClient, type Runtime } from "../context.ts";
 import { usageError } from "../errors.ts";
 import { renderTranscript } from "../output.ts";
 import { FORMATS, parseId, parseLang, resolveFormat, type Format } from "../validate.ts";
 
-export function registerTranscript(program: Command, rt: Runtime): void {
-  program
-    .command("transcript")
-    .description("Print one finished transcript")
-    .argument("<id>", "transcript id")
-    .addOption(new Option("--format <format>", "output format (default txt)").choices(FORMATS))
-    .option("--lang <code>", 'a translation language code, or "cleaned" for the cleaned body')
-    .action(async (idArgument: string, options: { format?: Format; lang?: string }) => {
+export const transcriptCommand = (rt: Runtime): Command =>
+  defineCommand<[string], { format?: Format; lang?: string }>({
+    name: "transcript",
+    description: "Print one finished transcript",
+    args: [{ name: "id", description: "transcript id" }],
+    options: [
+      {
+        name: "format",
+        arg: "format",
+        description: "output format (default txt)",
+        choices: FORMATS,
+      },
+      {
+        name: "lang",
+        arg: "code",
+        description: 'a translation language code, or "cleaned" for the cleaned body',
+      },
+    ],
+    run: async ([idArgument], options) => {
       const id = parseId(idArgument, "The transcript id");
       const format = resolveFormat(rt.globals().json, options.format);
       const lang = options.lang === undefined ? undefined : parseLang(options.lang);
@@ -37,5 +48,5 @@ export function registerTranscript(program: Command, rt: Runtime): void {
         }
       }
       rt.out.content(renderTranscript(transcript, format, lang));
-    });
-}
+    },
+  });

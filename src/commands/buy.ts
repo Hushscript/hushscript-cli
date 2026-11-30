@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { HushscriptError } from "@hushscript/sdk";
-import type { Command } from "commander";
+import { defineCommand, type Command } from "../args.ts";
 import { openClient, type Runtime } from "../context.ts";
 import { CliError, interrupted, usageError } from "../errors.ts";
 import { parseKey, parsePack } from "../validate.ts";
@@ -36,17 +36,20 @@ function withChargeNotice(error: unknown): unknown {
   });
 }
 
-export function registerBuy(program: Command, rt: Runtime): void {
-  program
-    .command("buy")
-    .description("Buy a minute pack with your saved default card")
-    .argument("<pack>", "pack id, for example 300min (see `hushscript packs`)")
-    .option("--yes", "confirm the purchase without asking")
-    .option(
-      "--key <key>",
-      "idempotency key; pass the one a failed purchase printed to retry it safely",
-    )
-    .action(async (packArgument: string, options: { yes?: boolean; key?: string }) => {
+export const buyCommand = (rt: Runtime): Command =>
+  defineCommand<[string], { yes?: boolean; key?: string }>({
+    name: "buy",
+    description: "Buy a minute pack with your saved default card",
+    args: [{ name: "pack", description: "pack id, for example 300min (see `hushscript packs`)" }],
+    options: [
+      { name: "yes", description: "confirm the purchase without asking" },
+      {
+        name: "key",
+        arg: "key",
+        description: "idempotency key; pass the one a failed purchase printed to retry it safely",
+      },
+    ],
+    run: async ([packArgument], options) => {
       const { deps, out } = rt;
       const { io } = deps;
       const pack = parsePack(packArgument);
@@ -85,5 +88,5 @@ export function registerBuy(program: Command, rt: Runtime): void {
         stop();
       }
       out.document(purchase, `Bought ${pack}. Balance: ${String(purchase.minutes)} min.`);
-    });
-}
+    },
+  });
