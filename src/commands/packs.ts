@@ -1,11 +1,13 @@
-import type { Command } from "commander";
+import { defineCommand, type Command } from "../args.ts";
 import { openClient, type Runtime } from "../context.ts";
 
-export function registerPacks(program: Command, rt: Runtime): void {
-  program
-    .command("packs")
-    .description("List the minute packs you can buy")
-    .action(async () => {
+export const packsCommand = (rt: Runtime): Command =>
+  defineCommand({
+    name: "packs",
+    description: "List the minute packs you can buy",
+    args: [],
+    options: [],
+    run: async () => {
       const api = await openClient(rt);
       const packs = await api.billing.packs();
       const lines = packs.map((pack) => {
@@ -14,5 +16,5 @@ export function registerPacks(program: Command, rt: Runtime): void {
         return `${pack.id}  ${String(pack.minutes)} min  ${pack.price.formatted}${bonus}${locked}`;
       });
       rt.out.document({ packs }, lines.length === 0 ? "No packs." : lines.join("\n"));
-    });
-}
+    },
+  });

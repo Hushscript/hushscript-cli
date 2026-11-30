@@ -117,8 +117,13 @@ describe("writeFileAtomic", () => {
       await writeFile(target, "old");
       await chmod(target, mode);
       await writeFileAtomic(target, "new", "hint");
-      expect((await stat(target)).mode & 0o7777).toBe(mode);
-      expect(await readFile(target, "utf8")).toBe("new");
+      const handle = await open(target, "r");
+      try {
+        expect((await handle.stat()).mode & 0o7777).toBe(mode);
+        expect(await handle.readFile("utf8")).toBe("new");
+      } finally {
+        await handle.close();
+      }
     }
   });
 

@@ -2,8 +2,8 @@ import {
   chmod,
   mkdir,
   mkdtemp,
+  open,
   readdir,
-  readFile,
   rm,
   stat,
   symlink,
@@ -78,9 +78,14 @@ describe("the token file", () => {
   it("is written as 0600 in a 0700 folder", async () => {
     const path = join(home, "cfg", "hushscript", "config.json");
     await saveToken(path, TEST_TOKEN, "linux");
-    expect((await stat(path)).mode & 0o777).toBe(0o600);
+    const handle = await open(path, "r");
+    try {
+      expect((await handle.stat()).mode & 0o777).toBe(0o600);
+      expect(JSON.parse(await handle.readFile("utf8"))).toEqual({ token: TEST_TOKEN });
+    } finally {
+      await handle.close();
+    }
     expect((await stat(join(home, "cfg", "hushscript"))).mode & 0o777).toBe(0o700);
-    expect(JSON.parse(await readFile(path, "utf8"))).toEqual({ token: TEST_TOKEN });
     expect(await readStoredToken(path)).toBe(TEST_TOKEN);
   });
 

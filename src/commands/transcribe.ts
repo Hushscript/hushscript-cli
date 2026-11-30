@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { TranscribeOptions } from "@hushscript/sdk";
-import { Option, type Command } from "commander";
+import { defineCommand, type Command } from "../args.ts";
 import { type Runtime } from "../context.ts";
 import { checkInputFile, checkOutputPath } from "../files.ts";
 import {
@@ -21,20 +21,32 @@ interface Options {
   key?: string;
 }
 
-export function registerTranscribe(program: Command, rt: Runtime): void {
-  program
-    .command("transcribe")
-    .description("Upload a recording and print its transcript")
-    .argument("<file>", "audio or video file")
-    .option("--language <code>", "force the spoken language (default: detect it)")
-    .option("--translate <codes>", "also translate, for example es,de")
-    .addOption(new Option("--format <format>", "output format (default txt)").choices(FORMATS))
-    .option("--out <path>", "write the transcript to a file instead of stdout")
-    .option(
-      "--key <key>",
-      "idempotency key; pass the one an interrupted run printed to replay it safely",
-    )
-    .action(async (file: string, options: Options) => {
+export const transcribeCommand = (rt: Runtime): Command =>
+  defineCommand<[string], Options>({
+    name: "transcribe",
+    description: "Upload a recording and print its transcript",
+    args: [{ name: "file", description: "audio or video file" }],
+    options: [
+      {
+        name: "language",
+        arg: "code",
+        description: "force the spoken language (default: detect it)",
+      },
+      { name: "translate", arg: "codes", description: "also translate, for example es,de" },
+      {
+        name: "format",
+        arg: "format",
+        description: "output format (default txt)",
+        choices: FORMATS,
+      },
+      { name: "out", arg: "path", description: "write the transcript to a file instead of stdout" },
+      {
+        name: "key",
+        arg: "key",
+        description: "idempotency key; pass the one an interrupted run printed to replay it safely",
+      },
+    ],
+    run: async ([file], options) => {
       const language = options.language === undefined ? undefined : parseLanguage(options.language);
       const translateTo =
         options.translate === undefined ? undefined : parseTranslate(options.translate);
@@ -68,5 +80,5 @@ export function registerTranscribe(program: Command, rt: Runtime): void {
           return api.transcribe(file, request);
         },
       });
-    });
-}
+    },
+  });
