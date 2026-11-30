@@ -156,3 +156,61 @@ describe("parse", () => {
     );
   });
 });
+
+describe("commander parity", () => {
+  const long = "word ".repeat(40).trim();
+  const wide: Program = {
+    ...program,
+    description: long,
+    commands: [
+      defineCommand({ name: "slow", description: long, args: [], options: [], run: noop }),
+    ],
+  };
+  const helpOf = (argv: string[], columns?: { stdout?: number; stderr?: number }): string => {
+    const parsed = parse(argv, wide, columns);
+    if (parsed.kind !== "help") throw new Error(`not help: ${parsed.kind}`);
+    return parsed.text;
+  };
+  const widest = (text: string): number => Math.max(...text.split("\n").map((line) => line.length));
+
+  it("wraps help at 80 columns unless the stream reports a width", () => {
+    expect(widest(helpOf(["--help"]))).toBeLessThanOrEqual(80);
+    expect(widest(helpOf(["--help"]))).toBeGreaterThan(70);
+    expect(helpOf(["--help"], {})).toBe(helpOf(["--help"]));
+    const narrow = helpOf(["--help"], { stdout: 60 });
+    expect(widest(narrow)).toBeLessThanOrEqual(60);
+    expect(widest(narrow)).toBeGreaterThan(50);
+    expect(widest(helpOf(["--help"], { stdout: 120 }))).toBeGreaterThan(100);
+    expect(widest(helpOf(["slow", "--help"], { stdout: 60 }))).toBeLessThanOrEqual(60);
+    expect(widest(helpOf(["help", "slow"], { stdout: 60 }))).toBeLessThanOrEqual(60);
+  });
+
+  it("wraps the help shown for a bad line at the stderr width", () => {
+    expect(widest(helpOf([], { stdout: 120, stderr: 60 }))).toBeLessThanOrEqual(60);
+    expect(widest(helpOf(["help", "nope"], { stdout: 120, stderr: 60 }))).toBeLessThanOrEqual(60);
+  });
+
+  it.each([
+    ["send", "-hx"],
+    ["ping", "-hV"],
+    ["ping", "-hh"],
+    ["ping", "-h=x"],
+  ])("rejects %s %s: -h only counts alone", (command, flag) => {
+    expect(() => parse([command, flag], program)).toThrow(`unknown option '${flag}'`);
+  });
+
+  it.each([["send"], ["ping"]])("still shows the help of %s for -h and --help", (command) => {
+    for (const flag of ["-h", "--help"]) {
+      expect(parse([command, flag], program)).toMatchObject({ kind: "help", failed: false });
+    }
+  });
+
+  it("prints the version as soon as --version is read, before later arguments are checked", () => {
+    expect(parse(["--version", "--token"], program)).toEqual({ kind: "version" });
+    expect(parse(["-V", "--token"], program)).toEqual({ kind: "version" });
+    expect(parse(["send", "--version", "--token"], program)).toEqual({ kind: "version" });
+    expect(() => parse(["--token", "--version"], program)).not.toThrow();
+    expect(() => parse(["--token"], program)).toThrow("option '--token <token>' argument missing");
+    expect(() => parse(["-xV"], program)).toThrow("unknown option '-xV'");
+  });
+});

@@ -34,6 +34,12 @@ export interface Program {
   commands: readonly Command[];
 }
 
+/** The terminal width of each stream, when it is a terminal; help wraps at it and otherwise at 80 columns. */
+export interface Columns {
+  stdout?: number | undefined;
+  stderr?: number | undefined;
+}
+
 export type Parsed =
   | { kind: "version" }
   /** `failed` is a help screen shown because the line was no valid request: a bare program name or `help nope`. */
@@ -46,7 +52,7 @@ const VERSION: OptionDef = {
   description: "output the version number",
 };
 const HELP: OptionDef = { name: "help", short: "h", description: "display help for command" };
-const HELP_WIDTH = 80;
+const DEFAULT_HELP_WIDTH = 80;
 const GAP = 2;
 
 /** Builds a command whose handler gets its arguments and options typed; the parser has checked them against the definition. */
@@ -132,15 +138,20 @@ interface Section {
   rows: readonly (readonly [term: string, description: string])[];
 }
 
-function helpText(usage: string, description: string, sections: readonly Section[]): string {
+function helpText(
+  usage: string,
+  description: string,
+  sections: readonly Section[],
+  helpWidth: number,
+): string {
   const width = Math.max(...sections.flatMap((s) => s.rows.map(([term]) => term.length)));
   const indent = " ".repeat(2);
-  const lines = [`Usage: ${usage}`, "", ...wrap(description, HELP_WIDTH), ""];
+  const lines = [`Usage: ${usage}`, "", ...wrap(description, helpWidth), ""];
   for (const { title, rows } of sections) {
     if (rows.length === 0) continue;
     lines.push(title);
     for (const [term, text] of rows) {
-      const [first = "", ...more] = wrap(text, HELP_WIDTH - width - GAP - indent.length);
+      const [first = "", ...more] = wrap(text, helpWidth - width - GAP - indent.length);
       lines.push(`${indent}${term.padEnd(width)}${" ".repeat(GAP)}${first}`);
       for (const line of more) lines.push(`${indent}${" ".repeat(width + GAP)}${line}`);
     }
@@ -152,18 +163,23 @@ function helpText(usage: string, description: string, sections: readonly Section
 const optionRows = (defs: readonly OptionDef[]): Section["rows"] =>
   defs.map((def) => [flags(def), optionDescription(def)]);
 
-function programHelp(program: Program): string {
+function programHelp(program: Program, helpWidth: number): string {
   const rows = program.commands.map((command): Section["rows"][number] => [
     commandTerm(command),
     command.description,
   ]);
-  return helpText(`${program.name} [options] [command]`, program.description, [
-    { title: "Options:", rows: optionRows([VERSION, ...program.options, HELP]) },
-    { title: "Commands:", rows: [...rows, ["help [command]", HELP.description]] },
-  ]);
+  return helpText(
+    `${program.name} [options] [command]`,
+    program.description,
+    [
+      { title: "Options:", rows: optionRows([VERSION, ...program.options, HELP]) },
+      { title: "Commands:", rows: [...rows, ["help [command]", HELP.description]] },
+    ],
+    helpWidth,
+  );
 }
 
-function commandHelp(program: Program, command: Command): string {
+function commandHelp(program: Program, command: Command, helpWidth: number): string {
   const args = command.args.map((arg) => `<${arg.name}>`).join(" ");
   return helpText(
     `${program.name} ${command.name} [options]${args === "" ? "" : ` ${args}`}`,
@@ -172,6 +188,7 @@ function commandHelp(program: Program, command: Command): string {
       { title: "Arguments:", rows: command.args.map((arg) => [arg.name, arg.description]) },
       { title: "Options:", rows: optionRows([...command.options, HELP]) },
     ],
+    helpWidth,
   );
 }
 
@@ -204,10 +221,13 @@ function partition(args: readonly string[]): { operands: string[]; unknown: stri
 /**
  * Reads the options in `defs` out of `argv`, in order, and hands back everything else untouched.
  * An option takes the next argument as its value even when that starts with a dash.
+ * Like commander, `-h` only counts as the last of its short-flag group (`-hx` is an unknown option),
+ * and reading stops at `stopAt` once it is set, so what follows it is never checked.
  */
 function scan(
   argv: readonly string[],
   defs: readonly OptionDef[],
+  stopAt?: string,
 ): { values: Values; rest: string[] } {
   const { tokens } = parseArgs({
     args: [...argv],
@@ -227,7 +247,7 @@ function scan(
   const values: Values = {};
   const rest: string[] = [];
   let unknownAt = -1;
-  for (const token of tokens) {
+  for (const [position, token] of tokens.entries()) {
     if (token.kind === "positional") {
       rest.push(token.value);
     } else if (token.kind === "option-terminator") {
@@ -237,6 +257,7 @@ function scan(
       if (
         def === undefined ||
         token.index === unknownAt ||
+        (def.name === HELP.name && tokens[position + 1]?.index === token.index) ||
         (def.arg === undefined && token.inlineValue === true)
       ) {
         // An unknown option (or a group of short ones that starts with one), or a flag given a value, stays on the line as typed.
@@ -244,6 +265,7 @@ function scan(
         unknownAt = token.index;
       } else if (def.arg === undefined) {
         values[def.name] = true;
+        if (def.name === stopAt) break;
       } else if (token.value === undefined) {
         throw usageError(`option '${flags(def)}' argument missing`);
       } else if (def.choices !== undefined && !def.choices.includes(token.value)) {
@@ -271,12 +293,13 @@ function parseCommand(
   operands: readonly string[],
   unknown: readonly string[],
   globals: Values,
+  helpWidth: (failed: boolean) => number,
 ): Parsed {
   const { values, rest } = scan(unknown, [...command.options, HELP]);
   const more = partition(rest);
   const args = [...operands, ...more.operands, ...more.unknown];
   if (values["help"] === true) {
-    return { kind: "help", text: commandHelp(program, command), failed: false };
+    return { kind: "help", text: commandHelp(program, command, helpWidth(false)), failed: false };
   }
   const [first] = more.unknown;
   if (first !== undefined) {
@@ -294,24 +317,28 @@ function parseCommand(
 }
 
 /** Reads a command line (the arguments after the program name); a bad one throws a usage error. */
-export function parse(argv: readonly string[], program: Program): Parsed {
-  const { values: globals, rest } = scan(argv, [VERSION, ...program.options]);
+export function parse(argv: readonly string[], program: Program, columns: Columns = {}): Parsed {
+  const helpWidth = (failed: boolean): number =>
+    (failed ? columns.stderr : columns.stdout) ?? DEFAULT_HELP_WIDTH;
+  const { values: globals, rest } = scan(argv, [VERSION, ...program.options], VERSION.name);
   if (globals["version"] === true) return { kind: "version" };
   const { operands, unknown } = partition(rest);
   const [name, ...others] = operands;
   const command = program.commands.find((candidate) => candidate.name === name);
-  if (command !== undefined) return parseCommand(program, command, others, unknown, globals);
+  if (command !== undefined)
+    return parseCommand(program, command, others, unknown, globals, helpWidth);
   if (name === "help") {
     const topic = program.commands.find((candidate) => candidate.name === others[0]);
     if (topic !== undefined)
-      return { kind: "help", text: commandHelp(program, topic), failed: false };
-    return { kind: "help", text: programHelp(program), failed: others.length > 0 };
+      return { kind: "help", text: commandHelp(program, topic, helpWidth(false)), failed: false };
+    const failed = others.length > 0;
+    return { kind: "help", text: programHelp(program, helpWidth(failed)), failed };
   }
   if (operands.length === 0 && unknown.length === 0) {
-    return { kind: "help", text: programHelp(program), failed: true };
+    return { kind: "help", text: programHelp(program, helpWidth(true)), failed: true };
   }
   if (unknown.includes("--help") || unknown.includes("-h")) {
-    return { kind: "help", text: programHelp(program), failed: false };
+    return { kind: "help", text: programHelp(program, helpWidth(false)), failed: false };
   }
   if (name === undefined) {
     return unknownOption(unknown[0] ?? "", [HELP, VERSION, ...program.options]);

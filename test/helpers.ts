@@ -91,6 +91,8 @@ export interface Options {
   stdinIsTTY?: boolean;
   stdoutIsTTY?: boolean;
   stderrIsTTY?: boolean;
+  stdoutColumns?: number;
+  stderrColumns?: number;
   secret?: string;
   answer?: boolean;
   home: string;
@@ -129,6 +131,8 @@ export function harness(options: Options): Harness {
     stdinIsTTY: options.stdinIsTTY ?? false,
     stdoutIsTTY: options.stdoutIsTTY ?? false,
     stderrIsTTY: options.stderrIsTTY ?? false,
+    stdoutColumns: options.stdoutColumns,
+    stderrColumns: options.stderrColumns,
     readSecret: (prompt) => {
       secretPrompts.push(prompt);
       return Promise.resolve(options.secret ?? "");

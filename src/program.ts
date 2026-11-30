@@ -67,7 +67,10 @@ export async function run(argv: readonly string[], deps: Deps): Promise<number> 
   const rt: Runtime = { deps, out, secrets, globals: () => globals };
   try {
     const program = buildProgram(rt);
-    const parsed = parse(argv, program);
+    const parsed = parse(argv, program, {
+      stdout: deps.io.stdoutColumns,
+      stderr: deps.io.stderrColumns,
+    });
     if (parsed.kind === "version") {
       // Under --json the help or version text is printed as a JSON document instead.
       if (out.json) out.document({ version: program.version }, "");
