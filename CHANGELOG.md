@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.0.4](https://github.com/Hushscript/hushscript-cli/compare/v1.0.3...v1.0.4) (2026-12-01)
+
+
+### Bug Fixes
+
+* **deps:** replace commander with node:util parseArgs ([4559a37](https://github.com/Hushscript/hushscript-cli/commit/4559a3732e46cce75fa15dd0bf677045cd895571))
+* install typos from a hash-pinned requirements file ([eb90009](https://github.com/Hushscript/hushscript-cli/commit/eb90009e9154f753be991d18c7a581e400a0c987))
+* match commander for help width, -h clusters and early --version ([28468e9](https://github.com/Hushscript/hushscript-cli/commit/28468e94807f9b09e0acc01cd0625f360bd03d74))
+* use private temp dirs in e2e and read tested files through one handle ([16c9ee7](https://github.com/Hushscript/hushscript-cli/commit/16c9ee7463e6c7985f72a87655957a2f63867a12))
+
 ## [1.0.3](https://github.com/Hushscript/hushscript-cli/compare/v1.0.2...v1.0.3) (2026-11-27)
 
 ### Features
