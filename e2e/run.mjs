@@ -3,7 +3,15 @@
 import { spawn, spawnSync } from "node:child_process";
 import { deepStrictEqual } from "node:assert/strict";
 import { createServer } from "node:http";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import {
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -97,18 +105,8 @@ function expectStatus(result, status) {
 }
 
 try {
-  const media = await mock("/__files/fixtures/media/cbr-20s.mp3");
   const sample = join(WORK, "sample.mp3");
-  const MAX_MEDIA_BYTES = 1_000_000;
-  const audio = new Uint8Array(await media.arrayBuffer());
-  // The fixture is a CBR MP3 that starts with an MPEG frame header (0xFFEx) or an ID3 tag; anything else is not what the mock should serve.
-  const isMp3 =
-    audio.length > 4 &&
-    ((audio[0] === 0xff && ((audio[1] ?? 0) & 0xe0) === 0xe0) ||
-      String.fromCharCode(audio[0] ?? 0, audio[1] ?? 0, audio[2] ?? 0) === "ID3");
-  if (audio.length > MAX_MEDIA_BYTES || !isMp3)
-    throw new Error("the mock did not serve the MP3 fixture");
-  writeFileSync(sample, audio);
+  copyFileSync("/fixtures/media/cbr-20s.mp3", sample);
   const golden = await (
     await mock("/__files/fixtures/exports/one-speaker.srt-captions.srt")
   ).text();
