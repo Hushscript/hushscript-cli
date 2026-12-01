@@ -43,6 +43,9 @@ export interface Io {
   stdinIsTTY: boolean;
   stdoutIsTTY: boolean;
   stderrIsTTY: boolean;
+  /** Width of each stream when it is a terminal; help wraps at it, like commander did. */
+  stdoutColumns?: number | undefined;
+  stderrColumns?: number | undefined;
   /** Reads a token without echo from a terminal, or one line from piped stdin. */
   readSecret(prompt: string): Promise<string>;
   /** Asks a yes/no question on the terminal; false for anything but yes. */

@@ -71,6 +71,8 @@ services:
   # Builds the CLI (dist is a tmpfs) and runs the built binary against the mock.
   e2e:
     <<: *sandboxed
+    volumes:
+      - ${CONFORMANCE_CONTEXT:?set by the justfile}/fixtures:/fixtures:ro
     tmpfs:
       - /tmp
       - /work/dist

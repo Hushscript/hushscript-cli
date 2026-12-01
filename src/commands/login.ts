@@ -1,14 +1,16 @@
 import { Hushscript } from "@hushscript/sdk";
-import type { Command } from "commander";
+import { defineCommand, type Command } from "../args.ts";
 import { registerSecret, storePath, type Runtime } from "../context.ts";
 import { usageError } from "../errors.ts";
 import { saveToken } from "../store.ts";
 
-export function registerLogin(program: Command, rt: Runtime): void {
-  program
-    .command("login")
-    .description("Store a token for later commands (prompts without echo; reads stdin when piped)")
-    .action(async () => {
+export const loginCommand = (rt: Runtime): Command =>
+  defineCommand({
+    name: "login",
+    description: "Store a token for later commands (prompts without echo; reads stdin when piped)",
+    args: [],
+    options: [],
+    run: async () => {
       const { deps, out } = rt;
       const supplied = rt.globals().token;
       // A prompt needs a terminal on both ends; a terminal stdin with a piped stderr has no pipe to read either.
@@ -33,5 +35,5 @@ export function registerLogin(program: Command, rt: Runtime): void {
       const path = storePath(deps);
       await saveToken(path, token, deps.platform);
       out.document({ stored: true, path }, `Token saved to ${path}`);
-    });
-}
+    },
+  });

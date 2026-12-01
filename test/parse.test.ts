@@ -316,6 +316,21 @@ describe("help and version", () => {
     expect(h.stdout()).toContain("--token <token>");
   });
 
+  it("wraps help at the terminal width, and at 80 columns when piped", async () => {
+    const widest = (text: string): number =>
+      Math.max(...text.split("\n").map((line) => line.length));
+    const piped = cli();
+    await piped.run("--help");
+    expect(widest(piped.stdout())).toBeLessThanOrEqual(80);
+    const tty = harness({ home, env: {}, stdoutIsTTY: true, stdoutColumns: 100 });
+    await tty.run("--help");
+    expect(widest(tty.stdout())).toBeLessThanOrEqual(100);
+    expect(tty.stdout()).not.toBe(piped.stdout());
+    const same = harness({ home, env: {}, stdoutIsTTY: true, stdoutColumns: 80 });
+    await same.run("--help");
+    expect(same.stdout()).toBe(piped.stdout());
+  });
+
   it("prints the version for --version", async () => {
     const h = cli();
     expect(await h.run("--version")).toBe(0);

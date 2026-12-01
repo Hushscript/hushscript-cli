@@ -32,6 +32,8 @@ const io: Io = {
   stdinIsTTY: process.stdin.isTTY,
   stdoutIsTTY: process.stdout.isTTY,
   stderrIsTTY: process.stderr.isTTY,
+  stdoutColumns: process.stdout.isTTY ? process.stdout.columns : undefined,
+  stderrColumns: process.stderr.isTTY ? process.stderr.columns : undefined,
   readSecret: (prompt) => readSecret(process.stdin, process.stderr, prompt),
   confirm: (prompt) => confirm(process.stdin, process.stderr, prompt),
   onInterrupt: interrupts.onInterrupt,
