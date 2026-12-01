@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.4](https://github.com/Hushscript/hushscript-cli/compare/v1.0.3...v1.0.4) (2026-12-01)
+
+
+### Bug Fixes
+
+* **deps:** parse arguments with the built-in `node:util` `parseArgs` instead of `commander`; commands, options, help, version output, errors and exit codes are unchanged, and `@hushscript/sdk` is now the only runtime dependency ([4559a37](https://github.com/Hushscript/hushscript-cli/commit/4559a3732e46cce75fa15dd0bf677045cd895571), [28468e9](https://github.com/Hushscript/hushscript-cli/commit/28468e94807f9b09e0acc01cd0625f360bd03d74))
+
 ## [1.0.3](https://github.com/Hushscript/hushscript-cli/compare/v1.0.2...v1.0.3) (2026-11-27)
 
 ### Features
