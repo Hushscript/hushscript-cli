@@ -32,7 +32,7 @@
     "build": "tsup"
   },
   "dependencies": {
-    "@hushscript/sdk": "^1.2.1"
+    "@hushscript/sdk": "^1.2.2"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
