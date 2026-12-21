@@ -5,7 +5,6 @@
 
 ### Bug Fixes
 
-* **deps:** bump @hushscript/sdk to 1.2.2 ([f45eb5e](https://github.com/Hushscript/hushscript-cli/commit/f45eb5e45ae679597aaae354db7beb0b6959ea81))
 * **deps:** bump @hushscript/sdk to 1.2.3 ([3da83b4](https://github.com/Hushscript/hushscript-cli/commit/3da83b4d29340ab0a6508b23b0679f819ee64070))
 
 ## [1.0.4](https://github.com/Hushscript/hushscript-cli/compare/v1.0.3...v1.0.4) (2026-12-01)
