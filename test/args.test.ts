@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { defineCommand, parse, type Program } from "../src/args.ts";
 import { CliError } from "../src/errors.ts";
@@ -56,8 +56,8 @@ const operand = fc
   .filter((text) => !text.startsWith("-") && !["send", "ping", "help"].includes(text));
 
 describe("parse", () => {
-  it("never throws anything but a usage error, whatever the line", () => {
-    fc.assert(
+  it("never throws anything but a usage error, whatever the line", async () => {
+    await fc.assert(
       fc.property(fc.array(word, { maxLength: 8 }), (argv) => {
         try {
           const parsed = parse(argv, program);
@@ -70,7 +70,7 @@ describe("parse", () => {
     );
   });
 
-  it("hands every operand and option value back unchanged, wherever the options sit", () => {
+  it("hands every operand and option value back unchanged, wherever the options sit", async () => {
     const line = fc.record({
       file: operand,
       to: operand,
@@ -82,7 +82,7 @@ describe("parse", () => {
       inline: fc.boolean(),
       front: fc.boolean(),
     });
-    fc.assert(
+    await fc.assert(
       fc.property(line, (given) => {
         const value = (name: string, text: string): string[] =>
           given.inline ? [`--${name}=${text}`] : [`--${name}`, text];
@@ -115,8 +115,8 @@ describe("parse", () => {
     );
   });
 
-  it("treats everything after -- as operands", () => {
-    fc.assert(
+  it("treats everything after -- as operands", async () => {
+    await fc.assert(
       fc.property(
         fc.array(fc.string({ maxLength: 12 }), { minLength: 2, maxLength: 2 }),
         (rest) => {
@@ -129,8 +129,8 @@ describe("parse", () => {
     );
   });
 
-  it("rejects a format outside the choices and a missing or extra operand", () => {
-    fc.assert(
+  it("rejects a format outside the choices and a missing or extra operand", async () => {
+    await fc.assert(
       fc.property(
         operand.filter((text) => text !== "txt" && text !== "srt"),
         (format) => {
@@ -140,14 +140,14 @@ describe("parse", () => {
         },
       ),
     );
-    fc.assert(
+    await fc.assert(
       fc.property(fc.array(operand, { maxLength: 1 }), (few) => {
         expect(() => parse(["send", ...few], program)).toThrow(
           /^missing required argument '(file|to)'$/,
         );
       }),
     );
-    fc.assert(
+    await fc.assert(
       fc.property(fc.array(operand, { minLength: 1, maxLength: 4 }), (extra) => {
         expect(() => parse(["ping", ...extra], program)).toThrow(
           `too many arguments for 'ping'. Expected 0 arguments but got ${String(extra.length)}: ${extra.join(", ")}.`,
