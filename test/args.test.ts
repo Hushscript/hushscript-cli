@@ -55,10 +55,6 @@ const operand = fc
   .string({ minLength: 1, maxLength: 12 })
   .filter((text) => !text.startsWith("-") && !["send", "ping", "help"].includes(text));
 
-// The global scan does not know which command options take a value, so a value that starts with a dash
-// is read there as an option or terminator; these properties cover values that do not.
-const optionValue = fc.string({ maxLength: 12 }).filter((text) => !text.startsWith("-"));
-
 describe("parse", () => {
   it("never throws anything but a usage error, whatever the line", async () => {
     await fc.assert(
@@ -78,11 +74,11 @@ describe("parse", () => {
     const line = fc.record({
       file: operand,
       to: operand,
-      out: fc.option(optionValue, { nil: undefined }),
+      out: fc.option(fc.string({ maxLength: 12 }), { nil: undefined }),
       format: fc.option(fc.constantFrom("txt", "srt"), { nil: undefined }),
       yes: fc.boolean(),
       json: fc.boolean(),
-      token: fc.option(optionValue, { nil: undefined }),
+      token: fc.option(fc.string({ maxLength: 12 }), { nil: undefined }),
       inline: fc.boolean(),
       front: fc.boolean(),
     });
@@ -117,6 +113,19 @@ describe("parse", () => {
         });
       }),
     );
+  });
+
+  it.each([
+    [["send", "--out", "-V", "a", "b"], { out: "-V" }, {}],
+    [["send", "--out", "--", "a", "--token", "t", "b"], { out: "--" }, { token: "t" }],
+    [["send", "--out", "--token", "a", "--json", "b"], { out: "--token" }, { json: true }],
+    [["--token", "-x", "send", "--out", "-h", "a", "b"], { out: "-h" }, { token: "-x" }],
+  ])("reads a dash-led value as its option's value: %j", (argv, options, globals) => {
+    const parsed = parse(argv, program);
+    if (parsed.kind !== "run") throw new Error(`not a run: ${parsed.kind}`);
+    expect(parsed.args).toEqual(["a", "b"]);
+    expect(parsed.options).toEqual(options);
+    expect(parsed.globals).toEqual(globals);
   });
 
   it("treats everything after -- as operands", async () => {
