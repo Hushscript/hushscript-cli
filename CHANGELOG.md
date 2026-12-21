@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.6](https://github.com/Hushscript/hushscript-cli/compare/v1.0.5...v1.0.6) (2026-12-21)
+
+
+### Bug Fixes
+
+* read a dash-led command option value as its value, not as a global option ([c6abdea](https://github.com/Hushscript/hushscript-cli/commit/c6abdea7e2e8832055e72e28f7e28e730e4b4791))
+
 ## [1.0.5](https://github.com/Hushscript/hushscript-cli/compare/v1.0.4...v1.0.5) (2026-12-21)
 
 
