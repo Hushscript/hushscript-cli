@@ -287,15 +287,26 @@ function unknownOption(flag: string, known: readonly OptionDef[]): never {
   );
 }
 
+const pick = (values: Values, defs: readonly OptionDef[]): Values =>
+  Object.fromEntries(
+    Object.entries(values).filter(([name]) => defs.some((def) => def.name === name)),
+  );
+
 function parseCommand(
   program: Program,
   command: Command,
-  operands: readonly string[],
-  unknown: readonly string[],
-  globals: Values,
+  argv: readonly string[],
   helpWidth: (failed: boolean) => number,
 ): Parsed {
-  const { values, rest } = scan(unknown, [...command.options, HELP]);
+  // The whole line again, now that the command and so the options that take a value are known: a value that
+  // starts with a dash belongs to its option and is never read as a global option or the -- terminator.
+  const line = scan(argv, [VERSION, ...program.options, ...command.options], VERSION.name);
+  if (line.values["version"] === true) return { kind: "version" };
+  const globals = pick(line.values, program.options);
+  const parts = partition(line.rest);
+  const [, ...operands] = parts.operands;
+  const { values: own, rest } = scan(parts.unknown, [HELP]);
+  const values = { ...pick(line.values, command.options), ...own };
   const more = partition(rest);
   const args = [...operands, ...more.operands, ...more.unknown];
   if (values["help"] === true) {
@@ -321,12 +332,11 @@ export function parse(argv: readonly string[], program: Program, columns: Column
   const helpWidth = (failed: boolean): number =>
     (failed ? columns.stderr : columns.stdout) ?? DEFAULT_HELP_WIDTH;
   const { values: globals, rest } = scan(argv, [VERSION, ...program.options], VERSION.name);
-  if (globals["version"] === true) return { kind: "version" };
   const { operands, unknown } = partition(rest);
   const [name, ...others] = operands;
   const command = program.commands.find((candidate) => candidate.name === name);
-  if (command !== undefined)
-    return parseCommand(program, command, others, unknown, globals, helpWidth);
+  if (command !== undefined) return parseCommand(program, command, argv, helpWidth);
+  if (globals["version"] === true) return { kind: "version" };
   if (name === "help") {
     const topic = program.commands.find((candidate) => candidate.name === others[0]);
     if (topic !== undefined)
