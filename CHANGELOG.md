@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.7](https://github.com/Hushscript/hushscript-cli/compare/v1.0.6...v1.0.7) (2026-12-28)
+
+
+### Bug Fixes
+
+* **deps:** bump @hushscript/sdk to 1.2.5 ([ae6c7a0](https://github.com/Hushscript/hushscript-cli/commit/ae6c7a03d62218d73b485bd8b8153ee1d83c1808))
+
 ## [1.0.6](https://github.com/Hushscript/hushscript-cli/compare/v1.0.5...v1.0.6) (2026-12-21)
 
 
