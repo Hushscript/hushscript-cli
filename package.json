@@ -43,7 +43,7 @@
     "eslint-plugin-regexp": "3.3.3",
     "fast-check": "5.0.1",
     "globals": "17.15.0",
-    "knip": "6.57.0",
+    "knip": "6.58.0",
     "prettier": "3.10.3",
     "publint": "0.3.25",
     "tsup": "9.0.0",
